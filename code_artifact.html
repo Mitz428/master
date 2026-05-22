@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>言葉・身体・時間の三位一体 - 記憶変容のデザイン研究</title>
+    
+    <!-- 論文らしい明朝体フォント -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;700&display=swap" rel="stylesheet">
+    
+    <!-- アイコンフォント（矢印用） -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --bg-color: #0a0a0a;
+            --text-main: #f0f0f0;
+            --text-muted: #888888;
+            --accent: #b22222; /* 鮮血のような深い赤 */
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            font-family: 'Noto Serif JP', serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            overflow: hidden; /* スクロールを完全に禁止し、スライド形式にする */
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        /* 画像を歪ませるためのSVGフィルター（見えない要素） */
+        .svg-filters {
+            display: none;
+        }
+
+        /* 全体を包むコンテナ（横に長い） */
+        .slider-container {
+            display: flex;
+            width: 500vw; /* ヒーロー + 4パネル = 5画面分 */
+            height: 100vh;
+            transition: transform 0.8s cubic-bezier(0.645, 0.045, 0.355, 1); /* なめらかなイージング */
+            will-change: transform;
+        }
+
+        /* 各画面の基本設定 */
+        .slide {
+            width: 100vw;
+            height: 100vh;
+            flex-shrink: 0; /* 縮まないようにする */
+            position: relative;
+        }
+
+        /* --- ヒーローセクション（タイトル） --- */
+        .hero {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 2rem;
+            background: linear-gradient(135deg, #111, #000);
+        }
+
+        .thesis-title {
+            font-size: clamp(24px, 4vw, 42px);
+            font-weight: 300;
+            letter-spacing: 0.15em;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        .thesis-subtitle {
+            font-size: clamp(14px, 2vw, 18px);
+            color: var(--text-muted);
+            letter-spacing: 0.1em;
+            margin-bottom: 60px;
+        }
+
+        .concept-text {
+            max-width: 600px;
+            font-size: 15px;
+            line-height: 2;
+            color: #aaaaaa;
+            text-align: justify;
+        }
+
+        /* --- パネルセクション --- */
+        .panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: #111;
+        }
+
+        /* 「不変の言葉」レイヤー（常に画面中央に固定） */
+        .constant-word-layer {
+            position: fixed; /* 画面に対して固定 */
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 50;
+            pointer-events: none;
+            text-align: center;
+            width: 90%;
+            mix-blend-mode: difference;
+            opacity: 0; /* 最初は非表示 */
+            transition: opacity 0.5s ease;
+        }
+        
+        /* スライド開始後（is-active）に表示する */
+        body.is-presenting .constant-word-layer {
+            opacity: 1;
+        }
+
+        .constant-word {
+            font-size: clamp(20px, 3vw, 36px);
+            font-weight: 700;
+            letter-spacing: 0.2em;
+            color: #ffffff;
+            line-height: 1.8;
+            text-shadow: 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        .word-annotation {
+            font-family: sans-serif;
+            font-size: 12px;
+            letter-spacing: 0.1em;
+            color: var(--accent);
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .memory-frame {
+            width: 60vw;
+            max-width: 800px;
+            height: 60vh;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            background: #000;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            /* 切り替わり時のふんわり表示 */
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.8s ease 0.3s;
+        }
+
+        /* スライドがアクティブになったら表示 */
+        .slide.active .memory-frame {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .memory-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* 画像の変容エフェクト */
+        .panel-1 .memory-image { filter: contrast(1.1) grayscale(0.2); }
+        .panel-2 .memory-image { filter: contrast(1.2) sepia(0.3) blur(2px); transform: scale(1.05); opacity: 0.8; }
+        .panel-3 .memory-image { filter: url(#fluid-filter) sepia(0.5) brightness(0.8); transform: scale(1.1); opacity: 0.6; }
+        .panel-4 .memory-image { filter: url(#heavy-fluid-filter) grayscale(1) contrast(2) blur(5px); transform: scale(1.2) rotate(2deg); opacity: 0.3; }
+
+        /* テキストエリア */
+        .panel-info {
+            position: absolute;
+            bottom: 10%;
+            left: 10%;
+            max-width: 320px;
+            background: rgba(10, 10, 10, 0.85);
+            padding: 25px;
+            border-left: 2px solid var(--accent);
+            backdrop-filter: blur(10px);
+            z-index: 10;
+            
+            /* 切り替わり時のふんわり表示 */
+            opacity: 0;
+            transform: translateX(-20px);
+            transition: all 0.6s ease 0.6s;
+        }
+
+        .slide.active .panel-info {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .panel-time {
+            font-family: sans-serif;
+            color: var(--accent);
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 8px;
+            letter-spacing: 0.1em;
+        }
+
+        .panel-title {
+            font-size: 22px;
+            margin: 0 0 12px 0;
+            letter-spacing: 0.1em;
+        }
+
+        .panel-desc {
+            font-size: 14px;
+            line-height: 1.8;
+            color: #ddd;
+        }
+
+        /* --- コントロールUI（ボタンと進捗） --- */
+        .controls {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 30px;
+            z-index: 100;
+        }
+
+        .nav-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.2rem;
+            transition: all 0.3s ease;
+        }
+
+        .nav-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: var(--accent);
+        }
+
+        .nav-btn:disabled {
+            opacity: 0.2;
+            cursor: not-allowed;
+        }
+
+        .progress-dots {
+            display: flex;
+            gap: 10px;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .dot.active {
+            background: var(--accent);
+            transform: scale(1.5);
+        }
+        
+        /* PC向けのキーボード操作ヒント */
+        .keyboard-hint {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            font-family: sans-serif;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.4);
+            pointer-events: none;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- 画像を歪ませるためのSVGフィルター -->
+    <svg class="svg-filters">
+        <defs>
+            <filter id="fluid-filter">
+                <feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="3" result="noise" />
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="20" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+            <filter id="heavy-fluid-filter">
+                <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="4" result="noise" />
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="50" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+        </defs>
+    </svg>
+
+    <!-- 不変の言葉（表紙を過ぎたら表示される） -->
+    <div class="constant-word-layer">
+        <div class="word-annotation">CONSTANT WORD (不変のテキスト)</div>
+        <div class="constant-word">
+            「夕暮れの教室で、彼女は一冊の古い本を窓辺に置いた。」
+        </div>
+    </div>
+
+    <!-- スライド全体 -->
+    <div class="slider-container" id="slider">
+        
+        <!-- Slide 0: 表紙（ヒーロー） -->
+        <div class="slide hero active">
+            <h1 class="thesis-title">言葉・身体・時間<br>の三位一体</h1>
+            <div class="thesis-subtitle">小説体験における記憶変容のデザイン研究</div>
+            <p class="concept-text">
+                小説の言葉は、印刷されたインクとして永遠に変わらない。<br>
+                しかし、それを読んだ人間の脳内に立ち上がる情景は、<br>
+                身体的経験と結びつき、時間とともに絶えず流動し、変容していく。<br><br>
+                本研究は、この「不変の言葉」と「流動する脳内」の対比を可視化する。
+            </p>
+        </div>
+
+        <!-- Slide 1: Phase 1 -->
+        <div class="slide panel panel-1">
+            <div class="memory-frame">
+                <img src="https://images.unsplash.com/photo-1577563908411-5077b6dc7624?q=80&w=1600&auto=format&fit=crop" alt="Memory 1" class="memory-image" crossorigin="anonymous">
+            </div>
+            <div class="panel-info">
+                <div class="panel-time">T = 0s</div>
+                <h2 class="panel-title">読字と視覚化</h2>
+                <p class="panel-desc">テキストという記号を身体（視覚）を通して入力。この時点での脳内イメージは、言葉の定義に忠実で輪郭がはっきりしている。</p>
+            </div>
+        </div>
+
+        <!-- Slide 2: Phase 2 -->
+        <div class="slide panel panel-2">
+            <div class="memory-frame">
+                <img src="https://images.unsplash.com/photo-1577563908411-5077b6dc7624?q=80&w=1600&auto=format&fit=crop" alt="Memory 2" class="memory-image" crossorigin="anonymous">
+            </div>
+            <div class="panel-info">
+                <div class="panel-time">T + 1 week</div>
+                <h2 class="panel-title">個人的文脈の受肉</h2>
+                <p class="panel-desc">読者自身の過去の記憶（自分の通っていた学校の匂い、夕暮れの温度感）と結びつき、元のテキストを超えた個人的な情景へとノイズが混じり始める。</p>
+            </div>
+        </div>
+
+        <!-- Slide 3: Phase 3 -->
+        <div class="slide panel panel-3">
+            <div class="memory-frame">
+                <img src="https://images.unsplash.com/photo-1577563908411-5077b6dc7624?q=80&w=1600&auto=format&fit=crop" alt="Memory 3" class="memory-image" crossorigin="anonymous">
+            </div>
+            <div class="panel-info">
+                <div class="panel-time">T + 1 month</div>
+                <h2 class="panel-title">記憶の流動化</h2>
+                <p class="panel-desc">詳細なディテールは溶け出し、感情的な本質（エッセンス）だけが残る。画像は液状化し、別の記憶とシームレスに混ざり合う。</p>
+            </div>
+        </div>
+
+        <!-- Slide 4: Phase 4 -->
+        <div class="slide panel panel-4">
+            <div class="memory-frame">
+                <img src="https://images.unsplash.com/photo-1577563908411-5077b6dc7624?q=80&w=1600&auto=format&fit=crop" alt="Memory 4" class="memory-image" crossorigin="anonymous">
+            </div>
+            <div class="panel-info">
+                <div class="panel-time">T + 1 year</div>
+                <h2 class="panel-title">変容の証拠</h2>
+                <p class="panel-desc">忘却ではなく、新しい形への変容。テキストを再読した時、この抽象化された記憶と、不変の言葉が再び衝突し、新たな読書体験が生まれる。</p>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- コントロール群 -->
+    <div class="controls">
+        <button id="prevBtn" class="nav-btn" disabled><i class="fas fa-chevron-left"></i></button>
+        <div class="progress-dots" id="dotsContainer">
+            <!-- JSでドットを生成 -->
+        </div>
+        <button id="nextBtn" class="nav-btn"><i class="fas fa-chevron-right"></i></button>
+    </div>
+    
+    <div class="keyboard-hint">Use ◀ ▶ keys to navigate</div>
+
+    <script>
+        //        const slider = document.getElementById('slider');
+        const slides = document.querySelectorAll('.slide');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const dotsContainer = document.getElementById('dotsContainer');
+        const totalSlides = slides.length;
+        let currentSlideIndex = 0;
+
+        //        // ドットの生成
+        for (let i = 0; i < totalSlides; i++) {
+            const dot = document.createElement('div');
+            dot.classList.add('dot');
+            if (i === 0) dot.classList.add('active');
+            
+            // ドットをクリックした時の処理（オプション）
+            dot.addEventListener('click', () => {
+                goToSlide(i);
+            });
+            dotsContainer.appendChild(dot);
+        }
+        const dots = document.querySelectorAll('.dot');
+
+        //        // スライド移動のメイン処理
+        function goToSlide(index) {
+            if (index < 0 || index >= totalSlides) return;
+            
+            currentSlideIndex = index;
+            
+            // 1. スライドの物理的な移動（100vwずつずらす）
+            slider.style.transform = `translateX(-${currentSlideIndex * 100}vw)`;
+            
+            // 2. クラスの付け替え（フェードインなどのアニメーション発火用）
+            slides.forEach((slide, i) => {
+                slide.classList.toggle('active', i === currentSlideIndex);
+            });
+            
+            // 3. ドットの更新
+            dots.forEach((dot, i) => {
+                dot.classList.toggle('active', i === currentSlideIndex);
+            });
+            
+            // 4. ボタンの有効/無効化
+            prevBtn.disabled = currentSlideIndex === 0;
+            nextBtn.disabled = currentSlideIndex === totalSlides - 1;
+
+            // 5. 「不変の言葉」レイヤーの表示制御（表紙の時は消す）
+            if (currentSlideIndex > 0) {
+                document.body.classList.add('is-presenting');
+            } else {
+                document.body.classList.remove('is-presenting');
+            }
+        }
+
+        //        // ボタンクリックイベント
+        nextBtn.addEventListener('click', () => goToSlide(currentSlideIndex + 1));
+        prevBtn.addEventListener('click', () => goToSlide(currentSlideIndex - 1));
+
+        // キーボード操作（左右矢印キー）
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') {
+                goToSlide(currentSlideIndex + 1);
+            } else if (e.key === 'ArrowLeft') {
+                goToSlide(currentSlideIndex - 1);
+            }
+        });
+    </script>
+</body>
+</html>
